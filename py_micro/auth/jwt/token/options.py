@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 if TYPE_CHECKING:
     from py_micro.store import Store
 
-from py_micro.store import Store, get_default_store
+from py_micro.store import Store, get_store
 
 
 @dataclass
@@ -23,7 +23,7 @@ class Options:
     
     def __post_init__(self):
         if self.store is None:
-            self.store = get_default_store()
+            self.store = get_store()
 
 
 # Option type for configuring token provider

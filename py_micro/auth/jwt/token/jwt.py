@@ -4,8 +4,9 @@ This module provides JWT token implementation
 that corresponds 1:1 with go-micro/auth/jwt/token/jwt.go.
 """
 
-from typing import Dict, Any, Optional
-from datetime import datetime
+from typing import Dict, Any, Optional, Union, cast
+from typing import Type
+from datetime import datetime, timezone
 import jwt as pyjwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -33,23 +34,23 @@ class JWT(TokenProvider):
         if not self._private_key and not self._public_key:
             self._generate_keys()
     
-    def _load_private_key(self, key_data: str) -> None:
-        """Load private key from string."""
+    def _load_private_key(self, key_data: Union[str, bytes]) -> None:
+        """Load private key from string or bytes."""
         try:
-            if isinstance(key_data, str):
-                key_data = key_data.encode('utf-8')
+            # Always ensure key_data is bytes
+            key_bytes = key_data.encode('utf-8') if isinstance(key_data, str) else key_data
             self._private_key = serialization.load_pem_private_key(
-                key_data, password=None
+                key_bytes, password=None
             )
         except Exception as e:
             raise InvalidTokenError(f"Failed to load private key: {str(e)}")
     
-    def _load_public_key(self, key_data: str) -> None:
-        """Load public key from string."""
+    def _load_public_key(self, key_data: Union[str, bytes]) -> None:
+        """Load public key from string or bytes."""
         try:
-            if isinstance(key_data, str):
-                key_data = key_data.encode('utf-8')
-            self._public_key = serialization.load_pem_public_key(key_data)
+            # Always ensure key_data is bytes
+            key_bytes = key_data.encode('utf-8') if isinstance(key_data, str) else key_data
+            self._public_key = serialization.load_pem_public_key(key_bytes)
         except Exception as e:
             raise InvalidTokenError(f"Failed to load public key: {str(e)}")
     
@@ -68,7 +69,7 @@ class JWT(TokenProvider):
             raise InvalidTokenError("No private key available for token generation")
         
         # Create JWT token
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         token = JWTToken(
             subject=account.id,
             type=account.type,
@@ -85,11 +86,15 @@ class JWT(TokenProvider):
         
         # Sign the token
         try:
+            # Cast private key to compatible type for PyJWT
             jwt_token = pyjwt.encode(
                 claims,
-                self._private_key,
+                cast(Union[bytes, str], self._private_key),
                 algorithm='RS256'
             )
+            # PyJWT >= 2.0.0 returns a string, < 2.0.0 returns bytes
+            if isinstance(jwt_token, bytes):
+                jwt_token = jwt_token.decode('utf-8')
             return jwt_token
         except Exception as e:
             raise InvalidTokenError(f"Failed to generate token: {str(e)}")
@@ -103,7 +108,7 @@ class JWT(TokenProvider):
             # Decode the JWT token
             claims = pyjwt.decode(
                 token,
-                self._public_key,
+                cast(Union[bytes, str], self._public_key),
                 algorithms=['RS256']
             )
             

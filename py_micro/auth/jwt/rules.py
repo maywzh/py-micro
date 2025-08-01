@@ -7,8 +7,8 @@ that corresponds 1:1 with go-micro/auth/jwt/jwt.go JWTRules.
 from typing import List, Optional
 import threading
 
-from ..auth import Rules, Rule, Account, Resource
-from ..rules import verify
+from ..auth import Rules, Rule, Account, Resource, ForbiddenError
+from ..rules import verify as rules_verify
 from ..options import VerifyOptions, ListOptions
 
 
@@ -23,7 +23,12 @@ class JWTRules(Rules):
         """Verify an account has access to a resource."""
         with self._lock:
             opts = VerifyOptions(**verify_options)
-            return verify(self._rules, account, resource)
+            try:
+                # The rules_verify function raises ForbiddenError if access is denied
+                rules_verify(account, resource, self._rules)
+                return True
+            except ForbiddenError:
+                return False
     
     def grant(self, rule: Rule) -> None:
         """Grant access to a resource."""

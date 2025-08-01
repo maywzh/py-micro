@@ -15,8 +15,8 @@ from ..options import GenerateOptions, TokenOptions
 from .token.token import TokenProvider, new_token_provider
 
 # Register JWT auth with cmd module
-from py_micro.cmd import register_auth
-register_auth("jwt", lambda **opts: JWTAuth(**opts))
+from py_micro.cmd import Register
+Register("jwt_auth", lambda **opts: JWTAuth(**opts))
 
 
 class JWTAuth(Auth):
