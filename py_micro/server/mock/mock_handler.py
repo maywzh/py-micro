@@ -1,0 +1,1 @@
+"""Mock handler for testing."""

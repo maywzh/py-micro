@@ -1,0 +1,1 @@
+"""Mock subscriber for testing."""

@@ -1,0 +1,209 @@
+# Docker Compose configuration for py-micro development environment
+# This file sets up all required services for local development
+
+version: '3.8'
+
+services:
+  # Consul for service discovery
+  consul:
+    image: consul:1.15
+    container_name: py-micro-consul
+    ports:
+      - "8500:8500"
+    environment:
+      - CONSUL_BIND_INTERFACE=eth0
+    command: >
+      consul agent -dev -ui -client=0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8500/v1/status/leader"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - py-micro-network
+
+  # NATS for message broker
+  nats:
+    image: nats:2.9
+    container_name: py-micro-nats
+    ports:
+      - "4222:4222"
+      - "8222:8222"  # HTTP monitoring
+    command: >
+      nats-server --http_port 8222 --js
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8222/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - py-micro-network
+
+  # Jaeger for distributed tracing
+  jaeger:
+    image: jaegertracing/all-in-one:1.45
+    container_name: py-micro-jaeger
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "14268:14268"  # Jaeger collector HTTP
+      - "14250:14250"  # Jaeger collector gRPC
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:16686/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - py-micro-network
+
+  # Redis for caching (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: py-micro-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - py-micro-network
+
+  # py-micro greeter service
+  greeter-service:
+    build:
+      context: .
+      target: example-service
+    container_name: py-micro-greeter
+    ports:
+      - "8001:8001"
+    environment:
+      - SERVICE_NAME=greeter
+      - SERVICE_VERSION=1.0.0
+      - SERVICE_ADDRESS=0.0.0.0:8001
+      - REGISTRY_TYPE=consul
+      - REGISTRY_ADDRESS=consul:8500
+      - BROKER_TYPE=nats
+      - BROKER_ADDRESS=nats://nats:4222
+      - TRANSPORT_TYPE=grpc
+      - TRACING_ENABLED=true
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      consul:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    networks:
+      - py-micro-network
+    restart: unless-stopped
+
+  # py-micro user service
+  user-service:
+    build:
+      context: .
+      target: example-service
+    container_name: py-micro-user
+    ports:
+      - "8002:8002"
+    environment:
+      - SERVICE_NAME=user
+      - SERVICE_VERSION=1.0.0
+      - SERVICE_ADDRESS=0.0.0.0:8002
+      - REGISTRY_TYPE=consul
+      - REGISTRY_ADDRESS=consul:8500
+      - BROKER_TYPE=nats
+      - BROKER_ADDRESS=nats://nats:4222
+      - TRANSPORT_TYPE=grpc
+      - TRACING_ENABLED=true
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      consul:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    networks:
+      - py-micro-network
+    restart: unless-stopped
+
+  # py-micro API gateway
+  api-gateway:
+    build:
+      context: .
+      target: example-service
+    container_name: py-micro-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVICE_NAME=gateway
+      - SERVICE_VERSION=1.0.0
+      - SERVICE_ADDRESS=0.0.0.0:8080
+      - REGISTRY_TYPE=consul
+      - REGISTRY_ADDRESS=consul:8500
+      - BROKER_TYPE=nats
+      - BROKER_ADDRESS=nats://nats:4222
+      - TRANSPORT_TYPE=http
+      - TRACING_ENABLED=true
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      consul:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+      greeter-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+    networks:
+      - py-micro-network
+    restart: unless-stopped
+
+  # Development environment
+  py-micro-dev:
+    build:
+      context: .
+      target: development
+    container_name: py-micro-dev
+    volumes:
+      - .:/app
+      - dev-cache:/root/.cache
+    environment:
+      - PYTHONPATH=/app
+      - REGISTRY_TYPE=consul
+      - REGISTRY_ADDRESS=consul:8500
+      - BROKER_TYPE=nats
+      - BROKER_ADDRESS=nats://nats:4222
+      - JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      consul:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    networks:
+      - py-micro-network
+    command: tail -f /dev/null  # Keep container running
+    profiles:
+      - dev
+
+volumes:
+  redis-data:
+  dev-cache:
+
+networks:
+  py-micro-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

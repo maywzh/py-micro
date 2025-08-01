@@ -1,0 +1,165 @@
+"""上下文传播机制 - 提供请求级别的元数据传递和上下文管理功能"""
+
+# 导入核心模块
+from . import metadata
+from . import context
+from . import propagation
+
+# 导出核心类和函数
+from .metadata import (
+    Metadata,
+    MetadataKey,
+    CommonKeys,
+    get_metadata,
+    set_metadata,
+    delete_metadata,
+    copy_metadata,
+    from_context,
+    to_context,
+    new_context,
+    merge_context,
+    get,
+    set,
+    delete,
+    with_metadata,
+    metadata_context,
+    set_request_id,
+    get_request_id,
+    set_trace_id,
+    get_trace_id,
+    set_user_id,
+    get_user_id,
+    set_authorization,
+    get_authorization,
+    set_service_info,
+    get_service_info,
+    set_client_info,
+    get_client_info
+)
+
+from .context import (
+    Context,
+    ContextKey,
+    CommonContextKeys,
+    get_context,
+    set_context,
+    delete_context,
+    background,
+    todo,
+    with_value,
+    with_timeout,
+    with_deadline,
+    with_cancel,
+    value,
+    with_context,
+    request_context,
+    ContextManager,
+    context_manager,
+    get_request_id as ctx_get_request_id,
+    get_correlation_id,
+    get_user_id as ctx_get_user_id,
+    set_user_id as ctx_set_user_id,
+    get_trace_id as ctx_get_trace_id,
+    set_trace_id as ctx_set_trace_id,
+    is_cancelled,
+    is_deadline_exceeded,
+    get_remaining_time
+)
+
+from .propagation import (
+    Propagator,
+    BasePropagator,
+    TraceContextPropagator,
+    B3Propagator,
+    PyMicroPropagator,
+    MetadataPropagator,
+    CompositePropagator,
+    PropagationConfig,
+    PropagationManager,
+    propagation_manager,
+    inject_context,
+    extract_context,
+    propagate_context,
+    inject_to_metadata,
+    extract_from_metadata,
+    configure_propagation,
+    get_propagation_fields
+)
+
+# 版本信息
+__version__ = "0.1.0"
+
+# 模块级别的便捷函数
+__all__ = [
+    # 元数据相关
+    "Metadata",
+    "MetadataKey",
+    "CommonKeys",
+    "get_metadata",
+    "set_metadata",
+    "delete_metadata",
+    "copy_metadata",
+    "from_context",
+    "to_context",
+    "new_context",
+    "merge_context",
+    "get",
+    "set",
+    "delete",
+    "with_metadata",
+    "metadata_context",
+    "set_request_id",
+    "get_request_id",
+    "set_trace_id",
+    "get_trace_id",
+    "set_user_id",
+    "get_user_id",
+    "set_authorization",
+    "get_authorization",
+    "set_service_info",
+    "get_service_info",
+    "set_client_info",
+    "get_client_info",
+    
+    # 上下文相关
+    "Context",
+    "ContextKey",
+    "CommonContextKeys",
+    "get_context",
+    "set_context",
+    "delete_context",
+    "background",
+    "todo",
+    "with_value",
+    "with_timeout",
+    "with_deadline",
+    "with_cancel",
+    "value",
+    "with_context",
+    "request_context",
+    "ContextManager",
+    "context_manager",
+    "get_correlation_id",
+    "is_cancelled",
+    "is_deadline_exceeded",
+    "get_remaining_time",
+    
+    # 传播相关
+    "Propagator",
+    "BasePropagator",
+    "TraceContextPropagator",
+    "B3Propagator",
+    "PyMicroPropagator",
+    "MetadataPropagator",
+    "CompositePropagator",
+    "PropagationConfig",
+    "PropagationManager",
+    "propagation_manager",
+    "inject_context",
+    "extract_context",
+    "propagate_context",
+    "inject_to_metadata",
+    "extract_from_metadata",
+    "configure_propagation",
+    "get_propagation_fields"
+]
